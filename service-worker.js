@@ -1,4 +1,4 @@
-const CACHE = 'kuhnya-lovesheri-v3';
+const CACHE = 'kuhnya-lovesheri-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const ASSETS = [
   './favicon-32.png',
   './favicon-64.png'
 ];
+// Файлы, которые всегда берём из сети (обновления сайта доезжают сразу)
+const FRESH = ['index.html', 'manifest.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -31,14 +33,25 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
-  e.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((resp) => {
+  const path = new URL(req.url).pathname.replace(/^.*\//, '');
+  const wantFresh = FRESH.includes(path) || req.mode === 'navigate';
+  if (wantFresh) {
+    // Сначала сеть: свежая страница; при офлайне — кэш
+    e.respondWith(
+      fetch(req).then((resp) => {
         const copy = resp.clone();
         caches.open(CACHE).then((cache) => cache.put(req, copy));
         return resp;
-      }).catch(() => cached);
-    })
-  );
+      }).catch(() => caches.match(req).then((c) => c || Response.error()))
+    );
+  } else {
+    // Картинки и прочее: сначала кэш
+    e.respondWith(
+      caches.match(req).then((cached) => cached || fetch(req).then((resp) => {
+        const copy = resp.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copy));
+        return resp;
+      }))
+    );
+  }
 });
