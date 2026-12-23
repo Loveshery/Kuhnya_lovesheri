@@ -1,4 +1,4 @@
-const CACHE = 'kuhnya-lovesheri-v6';
+const CACHE = 'kuhnya-lovesheri-v7';
 const ASSETS = [
   './',
   './index.html',
